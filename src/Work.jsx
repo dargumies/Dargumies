@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { sfx } from './audio.js'
+import { wipeTo } from './wipe.js'
 
 gsap.registerPlugin(ScrollTrigger)
 const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -191,6 +192,11 @@ function Toys({ host, cover, t, mobile }) {
 }
 
 const ROT = [-1.6, 2.2, -2.4, 1.4, -1.1]
+// карточки-порталы: «Магия и расы» → хранилище миров (сервера), «Сайты целиком» → веб-измерение (телевизор)
+const PORTAL = {
+  0: { to: '#/realms', cur: ['развернуть карту', 'unroll map'], label: ['открыть карту миров', 'open the map of worlds'] },
+  1: { to: '#/branch', cur: ['включить ПК', 'power on'], label: ['включить компьютер', 'power on the computer'] },
+}
 export default function Work({ t, covers, lang }) {
   const sec = useRef()
   const mobile = typeof matchMedia !== 'undefined' && matchMedia('(max-width: 700px)').matches
@@ -248,7 +254,12 @@ export default function Work({ t, covers, lang }) {
         </div>
         <div className="p-grid">
           {t.projects.map((x, i) => (
-            <article key={x.n} className={'pcard pc' + i} style={{ '--r': ROT[i] + 'deg' }}>
+            <article key={x.n} className={'pcard pc' + i + (PORTAL[i] ? ' pc-portal' : '')} style={{ '--r': ROT[i] + 'deg' }}
+              {...(PORTAL[i] ? {
+                role: 'link', tabIndex: 0, 'data-cursor': lang === 'ru' ? PORTAL[i].cur[0] : PORTAL[i].cur[1],
+                onClick: (e) => { sfx('enter'); wipeTo(PORTAL[i].to, { x: e.clientX / innerWidth, y: e.clientY / innerHeight }) },
+                onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sfx('enter'); wipeTo(PORTAL[i].to) } },
+              } : {})}>
               <span className="pc-clip" aria-hidden="true"><Clip /></span>
               {i % 2 === 1 && <span className="pc-tape" aria-hidden="true" />}
               <div className="pc-ph"><img src={covers[i]} alt="" loading="lazy" /><span className="pc-dots" /></div>
@@ -258,10 +269,16 @@ export default function Work({ t, covers, lang }) {
                 <p className="pc-t">{x.t}</p>
                 <p className="pc-d">{x.d}</p>
                 <span className="pc-k">{x.k}</span>
+                {PORTAL[i] && <span className="pc-enter" aria-hidden="true"><b>▶</b>{lang === 'ru' ? PORTAL[i].label[0] : PORTAL[i].label[1]}</span>}
               </div>
             </article>
           ))}
         </div>
+        <a className="p-sites" href="#/sites" data-cursor={lang === 'ru' ? 'открыть' : 'open'}>
+          <span className="ps-tick" aria-hidden="true">ADMIT<br />ONE</span>
+          <span className="ps-txt"><small>{lang === 'ru' ? 'живые сайты' : 'live sites'}</small><b>{lang === 'ru' ? 'Каталог моих сайтов' : 'My sites catalog'}</b></span>
+          <span className="ps-go" aria-hidden="true">→</span>
+        </a>
       </div>
       <div className="ribbon" aria-hidden="true">
         <div className="rb rb-a">{strip}</div>

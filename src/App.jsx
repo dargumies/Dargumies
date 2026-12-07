@@ -12,6 +12,7 @@ import { T, STACK } from './content.js'
 import { paintCover } from './pixels.js'
 import { sound, sfx } from './audio.js'
 import { drawStatic } from './arcade/demos.js'
+import { wipeIn } from './wipe.js'
 
 gsap.registerPlugin(ScrollTrigger)
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
@@ -82,7 +83,9 @@ const getLang = () => { try { return localStorage.getItem('dg-lang') || 'ru' } c
 export default function App() {
   const [lang, setLang] = useState(getLang)
   const [mode, setMode] = useState(getMode)
-  const [loading, setLoading] = useState(true)
+  // вернулись из 3D-измерения — без загрузчика, сразу к нужной секции
+  const [returnTo] = useState(() => { try { const r = sessionStorage.getItem('dg-return'); sessionStorage.removeItem('dg-return'); return r } catch { return null } })
+  const [loading, setLoading] = useState(!returnTo)
   const [entered, setEntered] = useState(false)
   const modeRef = useRef(mode); modeRef.current = mode
   useEffect(() => { document.documentElement.dataset.mode = mode; try { localStorage.setItem('dg-mode', mode) } catch {} }, [mode])
@@ -106,7 +109,8 @@ export default function App() {
     if (lenis) { lenis.on('scroll', ScrollTrigger.update); if (!world.entered) lenis.stop() }
     const onAnchor = (e) => {
       const a = e.target.closest('a[href^="#"]'); if (!a) return
-      const el = document.querySelector(a.getAttribute('href')); if (!el) return
+      const href = a.getAttribute('href'); if (href.startsWith('#/') || href === '#') return // #/sites — отдельная страница
+      const el = document.querySelector(href); if (!el) return
       e.preventDefault(); lenis ? lenis.scrollTo(el, { offset: -60 }) : el.scrollIntoView()
     }
     document.addEventListener('click', onAnchor)
@@ -232,6 +236,18 @@ export default function App() {
     document.fonts?.ready.then(() => ScrollTrigger.refresh())
   }
   useEffect(() => { document.documentElement.classList.add('loading') }, [])
+  useEffect(() => {
+    if (!returnTo) return
+    enter()
+    const el = document.getElementById(returnTo)
+    if (el) { world.lenis ? world.lenis.scrollTo(el, { offset: -60, immediate: true }) : el.scrollIntoView() }
+    wipeIn('center')
+    setTimeout(() => ScrollTrigger.refresh(), 200)
+    // звук включится с первого жеста (если его не выключали)
+    const first = () => { if (sound.on && !sound.ready) sound.set(true); removeEventListener('pointerdown', first); removeEventListener('keydown', first) }
+    addEventListener('pointerdown', first); addEventListener('keydown', first)
+    return () => { removeEventListener('pointerdown', first); removeEventListener('keydown', first) }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     if (!entered || reduced) return
     const tl = gsap.timeline({ delay: 0.35 })
@@ -309,6 +325,7 @@ export default function App() {
         <a href="#top" className="logo"><Cube /><span>dargumies</span></a>
         <nav className="links">
           {['#services', '#stack', '#arcade', '#work', '#boosty'].map((h, i) => <a key={h} href={h} className="hide-s">{t.nav[i]}</a>)}
+          <a href="#/sites" className="nav-sites" data-cursor={lang === 'ru' ? 'каталог' : 'catalog'}><i aria-hidden="true">▶</i>{lang === 'ru' ? 'Сайты' : 'Sites'}</a>
           <SoundBtn t={t} />
           <button className="mode" onClick={() => setMode(mode === 'dark' ? 'light' : 'dark')} aria-label={mode === 'dark' ? t.toLight : t.toDark} title={mode === 'dark' ? t.toLight : t.toDark}>
             <svg viewBox="0 0 16 16" aria-hidden="true" shapeRendering="crispEdges">{mode === 'dark'
@@ -419,7 +436,7 @@ export default function App() {
                   <h3>{x.n}</h3>
                   <p className="price">{x.p}</p>
                   <ul>{x.f.map((q) => <li key={q}>{q}</li>)}</ul>
-                  <a className="btn" href="https://boosty.to/dargumies">{t.boostyBtn}</a>
+                  <a className="btn" href="https://boosty.to/daargi">{t.boostyBtn}</a>
                 </article>
               ))}
             </div>
